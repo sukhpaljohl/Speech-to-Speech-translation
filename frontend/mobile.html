@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mobile Audio Stream</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <main class="container">
+    <h1>Mobile Mic Stream</h1>
+    <p>Connect to the same LAN as your desktop server, then tap Start Streaming.</p>
+    <button id="mobileStart">Start Streaming</button>
+    <button id="mobileStop">Stop Streaming</button>
+    <p id="mobileStatus">Idle</p>
+  </main>
+  <script>
+    let ws, mediaRecorder;
+    const status = document.getElementById('mobileStatus');
+
+    document.getElementById('mobileStart').onclick = async () => {
+      ws = new WebSocket(`${location.origin.replace('http', 'ws')}/ws/mobile-audio`);
+      ws.binaryType = 'arraybuffer';
+      ws.onopen = async () => {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        mediaRecorder = new MediaRecorder(stream, { mimeType: 'audio/webm' });
+        mediaRecorder.ondataavailable = async (event) => {
+          const buf = await event.data.arrayBuffer();
+          if (ws.readyState === WebSocket.OPEN) ws.send(buf);
+        };
+        mediaRecorder.start(250);
+        status.textContent = 'Streaming';
+      };
+    };
+
+    document.getElementById('mobileStop').onclick = () => {
+      if (mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop();
+      if (ws) ws.close();
+      status.textContent = 'Stopped';
+    };
+  </script>
+</body>
+</html>
